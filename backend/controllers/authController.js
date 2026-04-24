@@ -12,6 +12,9 @@ const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]
 const nameRegex  = /^[a-zA-Z\s]+$/;
 const phoneRegex = /^\+91[0-9]{10}$/;
 
+// ─── Allowed college email domain ─────────────────────────────────────────────
+const ALLOWED_EMAIL_DOMAIN = 'srmist.edu.in';
+
 // ─── MX DNS domain verification ───────────────────────────────────────────────
 async function verifyEmailDomain(email) {
   const domain = email.split('@')[1];
@@ -45,6 +48,15 @@ export const registerUser = async (req, res) => {
     if (!emailRegex.test(normalizedEmail)) {
       return res.status(400).json({ message: 'Please enter a valid email address' });
     }
+
+    // ── College domain restriction ────────────────────────────────
+    const emailDomain = normalizedEmail.split('@')[1];
+    if (emailDomain !== ALLOWED_EMAIL_DOMAIN) {
+      return res.status(400).json({
+        message: `Only SRMIST college emails are allowed. Please use your @${ALLOWED_EMAIL_DOMAIN} email address.`,
+      });
+    }
+    // ─────────────────────────────────────────────────────────────
 
     // ── MX record check ──────────────────────────────────────────
     const domainValid = await verifyEmailDomain(normalizedEmail);

@@ -24,6 +24,15 @@ const claimSchema = new mongoose.Schema(
       enum: ['claim', 'found_report'],
       default: 'claim',
     },
+    // Admin comment left on this claim (e.g. requesting verification docs)
+    adminComment: {
+      type: String,
+      default: null,
+    },
+    adminCommentedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

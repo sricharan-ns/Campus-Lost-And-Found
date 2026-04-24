@@ -1,6 +1,98 @@
 import Item from '../models/Item.js';
 import Notification from '../models/Notification.js';
 
+// ─── Privacy helper ────────────────────────────────────────────────────────────
+// For ALL items, non-admin / non-reporter users only see generalised info.
+// The actual image, description, and specific name are withheld to prevent
+// fraudulent claims. A generic name is derived from common keywords or the
+// item's category.
+
+// ── Keyword → generic name map ────────────────────────────────────────────────
+const NAME_KEYWORDS = [
+  // Electronics
+  { words: ['iphone', 'samsung', 'oneplus', 'pixel', 'redmi', 'realme', 'oppo', 'vivo', 'xiaomi', 'nokia', 'motorola', 'phone', 'smartphone', 'mobile'], generic: 'Mobile Phone' },
+  { words: ['laptop', 'macbook', 'notebook', 'chromebook', 'dell', 'hp', 'lenovo', 'asus', 'acer', 'thinkpad'], generic: 'Laptop' },
+  { words: ['tablet', 'ipad', 'tab'], generic: 'Tablet' },
+  { words: ['airpod', 'earphone', 'earbuds', 'headphone', 'headset', 'earbud'], generic: 'Earphones / Headphones' },
+  { words: ['watch', 'smartwatch', 'fitbit', 'garmin', 'fossil', 'casio', 'boat'], generic: 'Watch' },
+  { words: ['charger', 'adapter', 'cable', 'power bank', 'powerbank'], generic: 'Charger / Power Bank' },
+  { words: ['camera', 'dslr', 'lens', 'gopro'], generic: 'Camera' },
+  { words: ['calculator', 'casio'], generic: 'Calculator' },
+  { words: ['pen drive', 'pendrive', 'usb drive', 'flash drive', 'hard disk', 'hard drive', 'ssd'], generic: 'Storage Device' },
+  { words: ['keyboard', 'mouse', 'speaker', 'bluetooth'], generic: 'Electronic Accessory' },
+  // Bags
+  { words: ['backpack', 'rucksack', 'bag pack'], generic: 'Backpack' },
+  { words: ['handbag', 'purse', 'clutch', 'tote'], generic: 'Handbag / Purse' },
+  { words: ['bag', 'satchel', 'luggage', 'trolley', 'suitcase'], generic: 'Bag' },
+  { words: ['pouch', 'pencil case', 'stationery bag'], generic: 'Pouch / Case' },
+  // Books & Documents
+  { words: ['notebook', 'textbook', 'book', 'notes', 'journal', 'diary'], generic: 'Book / Notebook' },
+  { words: ['id card', 'identity card', 'student id', 'aadhar', 'aadhaar', 'passport', 'driving licence', 'driving license', 'pan card'], generic: 'Identity Document' },
+  { words: ['certificate', 'document', 'file', 'folder', 'marksheet'], generic: 'Document / Certificate' },
+  // Clothing
+  { words: ['helmet', 'bike helmet', 're helmet', 'riding helmet'], generic: 'Helmet' },
+  { words: ['jacket', 'hoodie', 'sweatshirt', 'sweater', 'coat', 'blazer'], generic: 'Jacket / Hoodie' },
+  { words: ['tshirt', 't-shirt', 'shirt', 'top', 'blouse'], generic: 'Shirt / Top' },
+  { words: ['trouser', 'jeans', 'pant', 'shorts', 'skirt'], generic: 'Bottom Wear' },
+  { words: ['shoes', 'sandal', 'slipper', 'footwear', 'sneaker', 'chappal'], generic: 'Footwear' },
+  { words: ['scarf', 'dupatta', 'shawl', 'stole'], generic: 'Scarf / Dupatta' },
+  { words: ['uniform'], generic: 'Uniform' },
+  // Accessories
+  { words: ['ring', 'earring', 'necklace', 'bracelet', 'bangle', 'jewellery', 'jewelry', 'chain', 'pendant'], generic: 'Jewellery' },
+  { words: ['spectacle', 'glasses', 'sunglasses', 'specs', 'goggles', 'eyewear'], generic: 'Spectacles / Sunglasses' },
+  { words: ['wallet', 'card holder', 'cardholder', 'money clip'], generic: 'Wallet' },
+  { words: ['umbrella'], generic: 'Umbrella' },
+  { words: ['key', 'keychain', 'keys'], generic: 'Keys / Keychain' },
+  { words: ['bottle', 'water bottle', 'flask', 'sipper', 'thermos'], generic: 'Water Bottle / Flask' },
+  { words: ['tiffin', 'lunch box', 'lunchbox', 'food container'], generic: 'Lunch Box' },
+  // Sports
+  { words: ['bat', 'cricket bat', 'racket', 'racquet', 'shuttle', 'shuttlecock'], generic: 'Sports Equipment' },
+  { words: ['ball', 'football', 'basketball', 'volleyball', 'tennis ball'], generic: 'Sports Ball' },
+  { words: ['cycle', 'bicycle', 'bike'], generic: 'Bicycle' },
+  { words: ['gym', 'dumbbell', 'weights', 'resistance band'], generic: 'Gym Equipment' },
+];
+
+// ── Category → generic label fallback ─────────────────────────────────────────
+const CATEGORY_GENERIC = {
+  'Electronics':      'Electronic Device',
+  'Bags':             'Bag',
+  'Books':            'Book / Notebook',
+  'Accessories':      'Accessory',
+  'Documents':        'Document',
+  'Clothing':         'Clothing Item',
+  'Sports Equipment': 'Sports Equipment',
+  'Others':           'Miscellaneous Item',
+};
+
+function generalizeName(name, category) {
+  const lower = name.toLowerCase();
+  for (const { words, generic } of NAME_KEYWORDS) {
+    if (words.some(w => lower.includes(w))) return generic;
+  }
+  // Fall back to category-derived label
+  return CATEGORY_GENERIC[category] || 'Item';
+}
+
+function sanitizeFoundItem(item, requestingUser) {
+  const obj = item.toObject ? item.toObject() : { ...item };
+
+  const isAdmin    = requestingUser?.role === 'admin';
+  const reporterId = obj.user_id?._id?.toString() || obj.user_id?.toString();
+  const isReporter = requestingUser && reporterId === requestingUser._id.toString();
+
+  if (isAdmin || isReporter) return obj;  // Full details for privileged viewers
+
+  // Generalise for everyone else
+  return {
+    ...obj,
+    name:        generalizeName(obj.name, obj.category),   // e.g. "RE Helmet" → "Helmet"
+    image:       null,
+    description: 'This item is registered in the campus lost & found system. Please visit the admin office or contact campus security with proof of ownership to identify and collect it.',
+    _restricted: true,
+  };
+}
+
+
 // ─── GET ALL ITEMS ────────────────────────────────────────────────────────────
 
 // @desc    Fetch all items with optional filters
@@ -32,7 +124,10 @@ export const getItems = async (req, res) => {
       .populate('user_id', 'name email')
       .sort({ createdAt: -1 });
 
-    res.json(items);
+    // Apply privacy filter — Found items show generalised info to non-admins
+    const sanitized = items.map(item => sanitizeFoundItem(item, req.user));
+
+    res.json(sanitized);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -110,7 +205,7 @@ export const getItemById = async (req, res) => {
     const item = await Item.findById(req.params.id).populate('user_id', 'name email');
 
     if (item) {
-      res.json(item);
+      res.json(sanitizeFoundItem(item, req.user));
     } else {
       res.status(404).json({ message: 'Item not found' });
     }

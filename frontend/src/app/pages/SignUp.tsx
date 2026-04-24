@@ -13,16 +13,18 @@ import { departments } from '../data/mockData';
 // Robust email regex
 const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
 
+// Only SRMIST college emails are permitted
+const ALLOWED_DOMAIN = 'srmist.edu.in';
+
 function validateEmail(email: string): string {
-  const trimmed = email.trim();
+  const trimmed = email.trim().toLowerCase();
   if (!trimmed) return 'Email is required';
-  if (!EMAIL_REGEX.test(trimmed)) return 'Please enter a valid email address (e.g. name@domain.com)';
+  if (!EMAIL_REGEX.test(trimmed)) return 'Please enter a valid email address';
   const parts = trimmed.split('@');
   if (parts.length !== 2) return 'Invalid email format';
   const domain = parts[1];
-  if (!domain.includes('.')) return 'Email domain must include a dot (e.g. gmail.com)';
-  const tld = domain.split('.').pop() || '';
-  if (tld.length < 2) return 'Email TLD must be at least 2 characters';
+  if (domain !== ALLOWED_DOMAIN)
+    return `Only SRMIST college emails are allowed (e.g. yourname@${ALLOWED_DOMAIN})`;
   return '';
 }
 
@@ -176,7 +178,7 @@ export function SignUp() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="name@domain.com"
+                  placeholder={`yourname@${ALLOWED_DOMAIN}`}
                   value={formData.email}
                   onChange={(e) => update('email', e.target.value)}
                   onBlur={handleEmailBlur}
@@ -186,7 +188,7 @@ export function SignUp() {
               </div>
               {errors.email
                 ? <p className="text-red-500 text-xs">{errors.email}</p>
-                : <p className="text-xs text-gray-400">Domain will be verified on submit (e.g. gmail.com, srm.edu.in)</p>
+                : <p className="text-xs text-gray-400">Must be your SRMIST college email (@{ALLOWED_DOMAIN})</p>
               }
             </div>
 

@@ -17,6 +17,7 @@ export interface Item {
   date: string;
   image?: string;
   status: string;
+  _restricted?: boolean;
 }
 
 export function Dashboard() {
@@ -60,8 +61,14 @@ export function Dashboard() {
       className="overflow-hidden hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer group"
       onClick={() => navigate(`/item/${item._id}`)}
     >
-      <div className="aspect-video overflow-hidden bg-gray-100">
-        {item.image ? (
+      <div className="aspect-video overflow-hidden bg-gray-100 relative">
+        {item._restricted ? (
+          // Privacy placeholder for Found items
+          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-gray-100 to-gray-200 gap-2">
+            <span className="text-4xl">🔒</span>
+            <span className="text-xs font-medium text-gray-500">Image restricted</span>
+          </div>
+        ) : item.image ? (
           <img
             src={item.image}
             alt={item.name}
@@ -69,6 +76,9 @@ export function Dashboard() {
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">No Image</div>
+        )}
+        {item._restricted && (
+          <span className="absolute top-2 right-2 bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">Admin Only</span>
         )}
       </div>
       <CardContent className="p-4">
@@ -94,9 +104,15 @@ export function Dashboard() {
           </div>
         </div>
 
-        <p className="text-sm text-gray-600 line-clamp-2">
-          {item.description}
-        </p>
+        {item._restricted ? (
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 italic">
+            🔒 Full details visible to admin only. Visit the admin office with proof of ownership.
+          </p>
+        ) : (
+          <p className="text-sm text-gray-600 line-clamp-2">
+            {item.description}
+          </p>
+        )}
 
         <div className="mt-3 text-xs text-blue-600 font-medium opacity-0 group-hover:opacity-100 transition-opacity">
           Click to view details →

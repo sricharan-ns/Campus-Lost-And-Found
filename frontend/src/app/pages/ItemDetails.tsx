@@ -349,7 +349,16 @@ export function ItemDetails() {
             {/* Image Section */}
             <div>
               <Card className="overflow-hidden">
-                {item.image ? (
+                {item._restricted ? (
+                  // Privacy placeholder — real image withheld from non-admins
+                  <div className="w-full aspect-video bg-gradient-to-br from-gray-100 to-gray-200 flex flex-col items-center justify-center gap-3">
+                    <span className="text-6xl">🔒</span>
+                    <div className="text-center">
+                      <p className="font-semibold text-gray-600 text-sm">Image Restricted</p>
+                      <p className="text-xs text-gray-400 mt-1">Only visible to admin</p>
+                    </div>
+                  </div>
+                ) : item.image ? (
                   <div className="relative group cursor-pointer" onClick={() => setZoomOpen(true)}>
                     <img
                       src={item.image}
@@ -432,11 +441,28 @@ export function ItemDetails() {
               {/* Description */}
               <div className="mt-6">
                 <h2 className="text-xl font-semibold text-gray-900 mb-3">Description</h2>
-                <Card>
-                  <CardContent className="p-6">
-                    <p className="text-gray-700 leading-relaxed">{item.description}</p>
-                  </CardContent>
-                </Card>
+                {item._restricted ? (
+                  <Card className="border-amber-200 bg-amber-50">
+                    <CardContent className="p-6">
+                      <div className="flex items-start gap-3">
+                        <span className="text-2xl">🔒</span>
+                        <div>
+                          <p className="font-semibold text-amber-800 mb-1">Details restricted for privacy</p>
+                          <p className="text-amber-700 text-sm leading-relaxed">
+                            The full description and image for this found item are only accessible to the admin to prevent fraudulent claims.
+                            If this item belongs to you, please visit the <strong>admin office in person</strong> with a valid student ID and any proof of ownership (receipts, photos, serial numbers, etc.).
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <Card>
+                    <CardContent className="p-6">
+                      <p className="text-gray-700 leading-relaxed">{item.description}</p>
+                    </CardContent>
+                  </Card>
+                )}
               </div>
 
               {/* ── Action Area ── */}

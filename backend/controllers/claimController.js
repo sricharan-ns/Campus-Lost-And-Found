@@ -225,3 +225,45 @@ export const getClaimedItems = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
+// ─── ADD ADMIN COMMENT ON CLAIM ───────────────────────────────────────────────
+// @desc    Admin adds a comment to a claim (e.g. request verification docs)
+//          and notifies the claimant via the notification system.
+// @route   POST /api/claims/admin/comment/:id
+// @access  Private/Admin
+export const addClaimComment = async (req, res) => {
+  try {
+    const { comment } = req.body;
+
+    if (!comment || !comment.trim()) {
+      return res.status(400).json({ message: 'Comment text is required' });
+    }
+
+    const claim = await Claim.findById(req.params.id)
+      .populate('user_id', 'name email')
+      .populate('item_id', 'name _id');
+
+    if (!claim) return res.status(404).json({ message: 'Claim not found' });
+
+    // Persist comment on the claim document
+    claim.adminComment     = comment.trim();
+    claim.adminCommentedAt = new Date();
+    await claim.save();
+
+    // Notify the claimant
+    await Notification.create({
+      user_id: claim.user_id._id,
+      message: `Admin note on your claim for "${claim.item_id?.name || 'the item'}": ${comment.trim()}`,
+      type:    'comment_added',
+      item_id: claim.item_id?._id || null,
+    });
+
+    res.json({
+      message:          'Comment sent to user successfully',
+      adminComment:     claim.adminComment,
+      adminCommentedAt: claim.adminCommentedAt,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};

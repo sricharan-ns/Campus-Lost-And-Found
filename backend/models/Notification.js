@@ -13,7 +13,7 @@ const notificationSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['item_reported', 'claim_submitted', 'claim_approved', 'claim_rejected', 'found_report', 'item_deleted', 'general'],
+      enum: ['item_reported', 'claim_submitted', 'claim_approved', 'claim_rejected', 'found_report', 'item_deleted', 'comment_added', 'general'],
       default: 'general',
     },
     read: {

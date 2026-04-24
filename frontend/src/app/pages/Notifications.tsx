@@ -21,6 +21,7 @@ const typeIconMap: Record<string, string> = {
   claim_submitted: '📋',
   claim_approved: '✅',
   claim_rejected: '❌',
+  comment_added: '💬',
   general: '🔔',
 };
 
@@ -111,7 +112,8 @@ export function Notifications() {
                 {notification.type === 'claim_approved' ? 'Claim Approved' :
                  notification.type === 'claim_rejected' ? 'Claim Rejected' :
                  notification.type === 'claim_submitted' ? 'New Claim' :
-                 notification.type === 'item_reported' ? 'Item Reported' : 'Notification'}
+                 notification.type === 'item_reported' ? 'Item Reported' :
+                 notification.type === 'comment_added' ? '💬 Admin Note' : 'Notification'}
               </h3>
               {!notification.read && (
                 <div className="w-2 h-2 bg-blue-600 rounded-full flex-shrink-0 mt-1" />

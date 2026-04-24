@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Check, X, Archive, Users, Package, Shield, ShieldOff, Trash2, AlertTriangle } from 'lucide-react';
+import { Check, X, Archive, Users, Package, Shield, ShieldOff, Trash2, AlertTriangle, MessageSquare, Send, ChevronDown, ChevronUp } from 'lucide-react';
 import { Header } from '../components/layout/Header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { Textarea } from '../components/ui/textarea';
 import { apiCall } from '../utils/api';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
@@ -29,6 +30,8 @@ export interface ClaimRequest {
   status: string;
   type: string;
   createdAt: string;
+  adminComment?: string;
+  adminCommentedAt?: string;
 }
 
 export interface ClaimedItemRecord {
@@ -65,6 +68,10 @@ export function AdminVerification() {
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [activeTab, setActiveTab] = useState('pending');
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  // Comment feature
+  const [openCommentId, setOpenCommentId] = useState<string | null>(null);
+  const [commentText, setCommentText] = useState<Record<string, string>>({});
+  const [commentLoading, setCommentLoading] = useState<string | null>(null);
 
   const fetchClaims = async () => {
     try {
@@ -132,6 +139,32 @@ export function AdminVerification() {
       toast.success(result.message);
       fetchUsers();
     } catch (e: any) { toast.error(e.message || 'Failed to update role'); }
+  };
+
+  const handleAddComment = async (claimId: string) => {
+    const text = commentText[claimId]?.trim();
+    if (!text) { toast.error('Please enter a comment before sending'); return; }
+    setCommentLoading(claimId);
+    try {
+      await apiCall(`/claims/admin/comment/${claimId}`, {
+        method: 'POST',
+        body: JSON.stringify({ comment: text }),
+      });
+      toast.success('Comment sent to user via notification!');
+      // Update local state so the sent comment is visible immediately
+      setClaimRequests(prev =>
+        prev.map(c => c._id === claimId
+          ? { ...c, adminComment: text, adminCommentedAt: new Date().toISOString() }
+          : c
+        )
+      );
+      setCommentText(prev => ({ ...prev, [claimId]: '' }));
+      setOpenCommentId(null);
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to send comment');
+    } finally {
+      setCommentLoading(null);
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -216,6 +249,7 @@ export function AdminVerification() {
                             <TableHead>Date</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
+                            <TableHead className="text-center">Comment</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -252,6 +286,61 @@ export function AdminVerification() {
                                     <X className="w-4 h-4 mr-1" /> Reject
                                   </Button>
                                 </div>
+                              </TableCell>
+                              {/* ── Comment column ── */}
+                              <TableCell className="text-center align-top">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="text-indigo-600 hover:bg-indigo-50 text-xs"
+                                  onClick={() => setOpenCommentId(
+                                    openCommentId === req._id ? null : req._id
+                                  )}
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5 mr-1" />
+                                  {openCommentId === req._id ? (
+                                    <><ChevronUp className="w-3 h-3" /></>
+                                  ) : (
+                                    <>Note{req.adminComment ? ' ✓' : ''}</>
+                                  )}
+                                </Button>
+
+                                {/* Inline expandable comment panel */}
+                                {openCommentId === req._id && (
+                                  <div className="mt-2 w-64 text-left bg-indigo-50 border border-indigo-200 rounded-lg p-3 space-y-2">
+                                    <p className="text-xs font-semibold text-indigo-700 flex items-center gap-1">
+                                      <MessageSquare className="w-3.5 h-3.5" />
+                                      Send note to {req.user_id?.name?.split(' ')[0]}
+                                    </p>
+                                    <Textarea
+                                      placeholder="e.g. Please bring your student ID and purchase receipt to the admin office to verify your claim."
+                                      className="text-xs min-h-[80px] resize-none bg-white border-indigo-200 focus:border-indigo-400"
+                                      value={commentText[req._id] || ''}
+                                      onChange={(e) => setCommentText(prev => ({ ...prev, [req._id]: e.target.value }))}
+                                    />
+                                    <Button
+                                      size="sm"
+                                      className="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-8"
+                                      disabled={commentLoading === req._id || !commentText[req._id]?.trim()}
+                                      onClick={() => handleAddComment(req._id)}
+                                    >
+                                      <Send className="w-3 h-3 mr-1" />
+                                      {commentLoading === req._id ? 'Sending...' : 'Send Notification'}
+                                    </Button>
+                                    {/* Show previously sent comment */}
+                                    {req.adminComment && (
+                                      <div className="bg-amber-50 border border-amber-200 rounded p-2">
+                                        <p className="text-xs font-semibold text-amber-700 mb-1">Last sent note:</p>
+                                        <p className="text-xs text-amber-800 italic">"{req.adminComment}"</p>
+                                        {req.adminCommentedAt && (
+                                          <p className="text-xs text-amber-500 mt-1">
+                                            {new Date(req.adminCommentedAt).toLocaleString()}
+                                          </p>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
                               </TableCell>
                             </TableRow>
                           ))}
