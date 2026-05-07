@@ -1,4 +1,4 @@
-# Smart Campus Lost & Found System 2.0
+# Smart Campus Lost & Found System
 
 A modern, full-stack web application designed to help university students and administration track, report, and claim lost and found items across the campus.
 
